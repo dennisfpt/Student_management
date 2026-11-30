@@ -43,6 +43,26 @@
         return Array.isArray(cache?.students) ? cache.students : [];
     }
 
+    function getLecturerAnnouncements() {
+        const baseList = typeof getVisibleAnnouncements === 'function'
+            ? getVisibleAnnouncements()
+            : (Array.isArray(dynamicState?.announcements) ? dynamicState.announcements : []);
+
+        return baseList.filter(a => {
+            if (!a) return false;
+            const cat = String(a.category || '').toLowerCase();
+            const title = String(a.title || '').toLowerCase();
+            const msg = String(a.message || '').toLowerCase();
+            const target = String(a.targetGroup || a.target || '').toLowerCase();
+            if (a.invoiceId || a.amountVnd || a.AmountVnd) return false;
+            if (cat.includes('tuition') || cat.includes('fee')) return false;
+            if (title.includes('tuition') || title.includes('vietqr') || title.includes('học phí')) return false;
+            if (msg.includes('vietqr') || msg.includes('tuition payment')) return false;
+            if (target === 'students' || target === 'student') return false;
+            return true;
+        });
+    }
+
     function getLecturerInfo() {
         const found = safeTeachers().find(t => (t.email || '').toLowerCase() === (user.email || '').toLowerCase());
         return found || {
@@ -67,7 +87,6 @@
         const direct = safeStudents().filter(s => myClassIds.has(s.classId));
         if (direct.length > 0) return direct;
 
-        // Dự phòng nếu dữ liệu sinh viên trên DB chưa gắn classId khớp
         const info = getLecturerInfo();
         const myCls = getMyAssignedClasses();
         if (myCls.length === 0) return [];
@@ -132,6 +151,7 @@
         const myClassIds = new Set(myClasses.map(cl => cl.id));
         const myAssignments = (dynamicState?.assignments || []).filter(a => myClassIds.has(a.classId));
         const totalSubmissions = myAssignments.reduce((sum, a) => sum + (a.submissions?.length || 0), 0);
+        const lecturerNotices = getLecturerAnnouncements();
 
         if (window.activeTab === 'overview') {
             c.innerHTML = `
@@ -182,7 +202,9 @@
                     <div class="card-box">
                         <h3><i data-lucide="bell" style="width:17px;height:17px;color:#fbbf24;"></i> Admin Notices &amp; Schedule Alerts</h3>
                         <div class="activity-list">
-                            ${(dynamicState?.announcements || []).slice(0, 3).map(n => `
+                            ${lecturerNotices.length === 0
+                    ? '<p style="color:var(--text-muted); font-size:13px;">No faculty announcements yet.</p>'
+                    : lecturerNotices.slice(0, 3).map(n => `
                                 <div class="activity-item">
                                     <span><strong>${n.title}</strong></span>
                                     <small style="color:var(--text-muted)">${n.createdAt}</small>
@@ -562,7 +584,9 @@
                 <div class="page-header"><h1>Faculty Notifications</h1></div>
                 <div class="card-box">
                     <div class="activity-list">
-                        ${(dynamicState?.announcements || []).map(n => `
+                        ${lecturerNotices.length === 0
+                    ? '<p style="color:var(--text-muted); font-size:13px;">No faculty notifications yet.</p>'
+                    : lecturerNotices.map(n => `
                             <div class="activity-item" style="align-items:flex-start;">
                                 <div>
                                     <span class="status-pill pill-blue">${n.category || 'Academic'}</span>
@@ -578,12 +602,14 @@
             c.innerHTML = `<div class="page-header"><h1>${String(window.activeTab).charAt(0).toUpperCase() + String(window.activeTab).slice(1)}</h1></div><div class="card-box"><p style="color:var(--text-muted)">Teaching schedule &amp; reports for ${info.department} are active.</p></div>`;
         }
 
+        if (typeof updateNotificationBell === 'function') updateNotificationBell();
         if (typeof refreshIcons === 'function') refreshIcons();
     };
 
     (async () => {
         if (typeof loadAllData === 'function') await loadAllData();
         updateLecturerTopbarAvatar();
+        if (typeof updateNotificationBell === 'function') updateNotificationBell();
         renderSidebar();
         window.renderContent();
     })();
