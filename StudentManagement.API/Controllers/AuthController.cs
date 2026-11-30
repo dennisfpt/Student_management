@@ -131,6 +131,81 @@ public class AuthController : ControllerBase
         });
     }
 
+    [HttpPost("switch-account")]
+    public async Task<IActionResult> SwitchAccount([FromBody] SwitchAccountRequest request)
+    {
+        var keyword = (request.Identifier ?? "").Trim();
+        if (string.IsNullOrWhiteSpace(keyword))
+        {
+            return BadRequest(new { message = "Email or Student/Lecturer ID is required." });
+        }
+
+        var lowerKey = keyword.ToLowerInvariant();
+
+        var teacher = await _context.Teachers
+            .FirstOrDefaultAsync(t => t.Id.ToLower() == lowerKey || t.Email.ToLower() == lowerKey);
+        if (teacher != null)
+        {
+            var teacherEmail = teacher.Email.Trim().ToLowerInvariant();
+            var userAcc = await _context.UserAccounts.FirstOrDefaultAsync(u => u.Username.ToLower() == teacherEmail);
+            if (userAcc == null)
+            {
+                userAcc = new UserAccount
+                {
+                    Username = teacherEmail,
+                    PasswordHash = HashPassword(Guid.NewGuid().ToString("N")),
+                    FullName = teacher.FullName,
+                    Role = "Teacher"
+                };
+                _context.UserAccounts.Add(userAcc);
+                await _context.SaveChangesAsync();
+            }
+
+            return Ok(new
+            {
+                email = userAcc.Username,
+                fullName = userAcc.FullName,
+                role = "Teacher",
+                userCode = teacher.Id,
+                major = teacher.Department
+            });
+        }
+
+        var student = await _context.Students
+            .FirstOrDefaultAsync(s => s.Id.ToLower() == lowerKey || s.Email.ToLower() == lowerKey);
+        if (student != null)
+        {
+            var studentEmail = student.Email.Trim().ToLowerInvariant();
+            var userAcc = await _context.UserAccounts.FirstOrDefaultAsync(u => u.Username.ToLower() == studentEmail);
+            if (userAcc == null)
+            {
+                userAcc = new UserAccount
+                {
+                    Username = studentEmail,
+                    PasswordHash = HashPassword(Guid.NewGuid().ToString("N")),
+                    FullName = student.FullName,
+                    Role = "Student"
+                };
+                _context.UserAccounts.Add(userAcc);
+                await _context.SaveChangesAsync();
+            }
+
+            var profile = await _context.StudentProfiles.FirstOrDefaultAsync(p => p.Email.ToLower() == studentEmail);
+            var major = profile?.Major ?? "Information Technology";
+
+            return Ok(new
+            {
+                email = userAcc.Username,
+                fullName = userAcc.FullName,
+                role = "Student",
+                userCode = student.Id,
+                major
+            });
+        }
+
+        return NotFound(new { message = "Student or lecturer account not found!" });
+    }
+
     [HttpPost("google")]
     public async Task<IActionResult> GoogleAuth([FromBody] GoogleAuthRequest request)
     {
@@ -255,5 +330,6 @@ public record PortalRegisterRequest(
     string? Major);
 
 public record PortalLoginRequest(string Email, string Password);
+public record SwitchAccountRequest(string Identifier);
 public record GoogleAuthRequest(string Email, string? FullName, string? Role);
 public record SendNotificationEmailRequest(string ToEmail, string Subject, string Message);
