@@ -244,14 +244,31 @@ function balanceStudentsIntoClasses(rawStudents, rawClasses, teachers) {
     return { students: normalizedStudents, classes: classList };
 }
 
+function isTuitionAnnouncement(a) {
+    if (!a) return false;
+    const cat = String(a.category || '').toLowerCase();
+    const title = String(a.title || '').toLowerCase();
+    const msg = String(a.message || '').toLowerCase();
+    return Boolean(
+        a.invoiceId ||
+        a.amountVnd ||
+        a.AmountVnd ||
+        cat.includes('tuition') ||
+        cat.includes('fee') ||
+        title.includes('tuition') ||
+        title.includes('vietqr') ||
+        title.includes('học phí') ||
+        msg.includes('vietqr') ||
+        msg.includes('tuition payment')
+    );
+}
+
 function getVisibleAnnouncements() {
     const list = Array.isArray(dynamicState?.announcements) ? dynamicState.announcements : [];
     if (currentUser?.role === 'Teacher') {
         return list.filter(a => {
-            const cat = (a.category || '').toLowerCase();
-            const title = (a.title || '').toLowerCase();
-            const target = (a.targetGroup || '').toLowerCase();
-            if (cat.includes('tuition') || title.includes('tuition') || title.includes('vietqr')) return false;
+            if (isTuitionAnnouncement(a)) return false;
+            const target = String(a.targetGroup || a.target || '').toLowerCase();
             if (target === 'students' || target === 'student') return false;
             return true;
         });
