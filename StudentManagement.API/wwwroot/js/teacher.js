@@ -598,6 +598,94 @@
                     </div>
                 </div>`;
 
+        } else if (window.activeTab === 'reports') {
+            const classRows = myClasses.map(cl => {
+                const roster = myStudents.filter(s => s.classId === cl.id);
+                const stuCount = roster.length > 0 ? roster.length : (cl.enrolledCount ?? 0);
+                const attRecs = (dynamicState?.attendanceRecords || []).filter(r => r.classId === cl.id);
+                const avgAtt = attRecs.length > 0
+                    ? Math.round(attRecs.reduce((sum, r) => sum + (((r.totalSessions || 15) - (r.absentSessions || 0)) / Math.max(1, r.totalSessions || 15)) * 100, 0) / attRecs.length)
+                    : 0;
+                const eligibleCount = attRecs.length > 0
+                    ? attRecs.filter(r => ((((r.totalSessions || 15) - (r.absentSessions || 0)) / Math.max(1, r.totalSessions || 15)) * 100) >= 80).length
+                    : stuCount;
+                const asmCount = (dynamicState?.assignments || [])
+                    .filter(a => a.classId === cl.id)
+                    .reduce((sum, a) => sum + (a.submissions?.length || 0), 0);
+
+                return {
+                    classId: cl.id,
+                    className: cl.name,
+                    stuCount,
+                    maxCap: cl.maxCapacity ?? 30,
+                    hasAttData: attRecs.length > 0,
+                    avgAtt,
+                    eligibleCount,
+                    asmCount
+                };
+            });
+
+            const totalAsmSubs = classRows.reduce((s, r) => s + r.asmCount, 0);
+            const rowsWithAtt = classRows.filter(r => r.hasAttData);
+            const overallAtt = rowsWithAtt.length > 0
+                ? Math.round(rowsWithAtt.reduce((s, r) => s + r.avgAtt, 0) / rowsWithAtt.length)
+                : 0;
+
+            c.innerHTML = `
+                <div class="page-header">
+                    <div>
+                        <h1>Teaching Reports • ${info.department}</h1>
+                        <p style="color:var(--text-muted)">Summary report across ${myClasses.length} assigned class(es) — no submission required</p>
+                    </div>
+                    <button class="btn-outline" id="btnExportLecturerReport"><i data-lucide="download" style="width:15px;height:15px;"></i> Export CSV</button>
+                </div>
+
+                <div class="kpi-grid">
+                    <div class="kpi-card kpi-blue">
+                        <div class="kpi-top"><div class="kpi-icon"><i data-lucide="school"></i></div><div><div class="kpi-value">${myClasses.length}</div><div class="kpi-label">Classes Taught</div></div></div>
+                        <div class="kpi-footer"><span class="kpi-trend-up">${info.department}</span></div>
+                    </div>
+                    <div class="kpi-card kpi-emerald">
+                        <div class="kpi-top"><div class="kpi-icon"><i data-lucide="users"></i></div><div><div class="kpi-value">${myStudents.length}</div><div class="kpi-label">Enrolled Students</div></div></div>
+                        <div class="kpi-footer"><span class="kpi-trend-up">Max 30 / Class</span></div>
+                    </div>
+                    <div class="kpi-card kpi-purple">
+                        <div class="kpi-top"><div class="kpi-icon"><i data-lucide="check-circle-2"></i></div><div><div class="kpi-value">${rowsWithAtt.length > 0 ? `${overallAtt}%` : '—'}</div><div class="kpi-label">Recorded Attendance</div></div></div>
+                        <div class="kpi-footer"><span class="kpi-trend-up">${rowsWithAtt.length} / ${classRows.length} Classes</span></div>
+                    </div>
+                    <div class="kpi-card kpi-amber">
+                        <div class="kpi-top"><div class="kpi-icon"><i data-lucide="folder-check"></i></div><div><div class="kpi-value">${totalAsmSubs}</div><div class="kpi-label">Total Submissions</div></div></div>
+                        <div class="kpi-footer"><span class="kpi-trend-up">${myAssignments.length} Assignments</span></div>
+                    </div>
+                </div>
+
+                <div class="card-box">
+                    <h3>Class Performance &amp; Roster Summary</h3>
+                    <table>
+                        <thead><tr><th>Class Code</th><th>Class Name</th><th>Students</th><th>Attendance</th><th>Exam Eligible</th><th>Submissions</th></tr></thead>
+                        <tbody>
+                            ${classRows.map(r => `
+                                <tr>
+                                    <td><strong>${r.classId}</strong></td>
+                                    <td>${r.className}</td>
+                                    <td><strong>${r.stuCount} / ${r.maxCap}</strong></td>
+                                    <td>${r.hasAttData ? `<span class="status-pill pill-blue">${r.avgAtt}%</span>` : '<span style="color:var(--text-muted)">No data yet</span>'}</td>
+                                    <td>${r.hasAttData ? `${r.eligibleCount} / ${r.stuCount}` : '—'}</td>
+                                    <td>${r.asmCount}</td>
+                                </tr>`).join('')}
+                        </tbody>
+                    </table>
+                </div>`;
+
+            document.getElementById('btnExportLecturerReport')?.addEventListener('click', () => {
+                const csv = 'ClassCode,ClassName,Students,MaxCapacity,AttendancePct,Submissions\n' +
+                    classRows.map(r => `${r.classId},"${r.className}",${r.stuCount},${r.maxCap},${r.hasAttData ? r.avgAtt : 0},${r.asmCount}`).join('\n');
+                const a = document.createElement('a');
+                a.href = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' }));
+                a.download = `Lecturer_Report_${info.id}.csv`;
+                a.click();
+            });
+
         } else {
             c.innerHTML = `<div class="page-header"><h1>${String(window.activeTab).charAt(0).toUpperCase() + String(window.activeTab).slice(1)}</h1></div><div class="card-box"><p style="color:var(--text-muted)">Teaching schedule &amp; reports for ${info.department} are active.</p></div>`;
         }
