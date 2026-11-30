@@ -358,7 +358,88 @@ function renderContent() {
             <div class="card-box"><table><thead><tr><th>Course Code</th><th>Subject</th><th>Major</th><th>Credits</th></tr></thead><tbody>${cache.courses.map(cs => `<tr><td><strong>${cs.id}</strong></td><td>${cs.name}</td><td>${cs.department}</td><td>${cs.credits}</td></tr>`).join('')}</tbody></table></div>`;
 
     } else if (activeTab === 'semesters') {
-        c.innerHTML = `<div class="page-header"><h1>Academic Semesters</h1></div><div class="card-box"><table><thead><tr><th>Code</th><th>Semester</th><th>Start</th><th>End</th><th>Status</th></tr></thead><tbody>${cache.semesters.map(s => `<tr><td><strong>${s.id}</strong></td><td>${s.name}</td><td>${s.start}</td><td>${s.end}</td><td><span class="status-pill">${s.status}</span></td></tr>`).join('')}</tbody></table></div>`;
+        const list = cache.semesters || [];
+        c.innerHTML = `
+            <div class="page-header">
+                <div>
+                    <h1>Academic Semesters (${list.length} Terms)</h1>
+                    <p style="color:var(--text-muted)">Manage past, active, and upcoming academic terms</p>
+                </div>
+                <button class="btn-action" id="btnOpenAddSemester"><i data-lucide="plus" style="width:15px;height:15px;"></i> Add Semester</button>
+            </div>
+            <div class="card-box">
+                <table>
+                    <thead><tr><th>Code</th><th>Semester</th><th>Start</th><th>End</th><th>Status</th></tr></thead>
+                    <tbody>
+                        ${list.map(s => {
+            const pillClass = s.status === 'Active'
+                ? 'status-pill'
+                : (s.status === 'Upcoming' ? 'status-pill pill-blue' : 'status-pill pill-amber');
+            return `<tr><td><strong>${s.id}</strong></td><td>${s.name}</td><td>${s.start}</td><td>${s.end}</td><td><span class="${pillClass}">${s.status}</span></td></tr>`;
+        }).join('')}
+                    </tbody>
+                </table>
+            </div>`;
+
+        document.getElementById('btnOpenAddSemester')?.addEventListener('click', () => {
+            openModal('Add New Academic Semester', `
+                <div class="form-group">
+                    <label>Semester Code</label>
+                    <input id="semCode" class="input-control" placeholder="e.g. SPRING-2028">
+                </div>
+                <div class="form-group">
+                    <label>Semester Name</label>
+                    <input id="semName" class="input-control" placeholder="e.g. Spring Semester (2027 - 2028)">
+                </div>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                    <div class="form-group">
+                        <label>Start Date</label>
+                        <input id="semStart" type="date" class="input-control" value="2028-02-01">
+                    </div>
+                    <div class="form-group">
+                        <label>End Date</label>
+                        <input id="semEnd" type="date" class="input-control" value="2028-06-30">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Status</label>
+                    <select id="semStatus" class="input-control">
+                        <option value="Upcoming" selected>Upcoming</option>
+                        <option value="Active">Active</option>
+                        <option value="Completed">Completed</option>
+                    </select>
+                </div>
+                <button class="btn-primary" id="btnSaveNewSemester">Save Semester</button>
+            `);
+
+            document.getElementById('btnSaveNewSemester')?.addEventListener('click', async () => {
+                const id = document.getElementById('semCode').value.trim().toUpperCase();
+                const name = document.getElementById('semName').value.trim();
+                const start = document.getElementById('semStart').value;
+                const end = document.getElementById('semEnd').value;
+                const status = document.getElementById('semStatus').value;
+
+                if (!id || !name || !start || !end) {
+                    alert('Please fill in Semester Code, Name, Start Date, and End Date.');
+                    return;
+                }
+
+                const newSem = { id, name, start, end, status };
+                await fetch('/api/academic/semesters', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(newSem)
+                }).catch(() => { });
+
+                cache.semesters = cache.semesters || [];
+                const existingIdx = cache.semesters.findIndex(x => x.id === id);
+                if (existingIdx >= 0) cache.semesters[existingIdx] = newSem;
+                else cache.semesters.push(newSem);
+
+                closeModal();
+                renderContent();
+            });
+        });
 
     } else if (activeTab === 'schedules') {
         const schedList = cache.schedules || [];

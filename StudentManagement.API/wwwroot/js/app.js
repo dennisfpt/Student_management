@@ -88,8 +88,12 @@ let cache = {
         { id: 3, studentId: 'SV26002', courseId: 'IT101', credits: 3, midtermScore: 9.0, finalScore: 9.0, gpa: 3.7, status: 'Excellent' }
     ],
     semesters: [
+        { id: 'SPRING-2026', name: 'Spring Semester (2025 - 2026)', start: '2026-02-01', end: '2026-06-30', status: 'Completed' },
+        { id: 'SUMMER-2026', name: 'Summer Term (2025 - 2026)', start: '2026-07-06', end: '2026-08-24', status: 'Completed' },
         { id: 'FALL-2026', name: 'Fall Semester (2026 - 2027)', start: '2026-09-01', end: '2027-01-15', status: 'Active' },
-        { id: 'SPRING-2027', name: 'Spring Semester (2026 - 2027)', start: '2027-02-01', end: '2027-06-30', status: 'Upcoming' }
+        { id: 'SPRING-2027', name: 'Spring Semester (2026 - 2027)', start: '2027-02-01', end: '2027-06-30', status: 'Upcoming' },
+        { id: 'SUMMER-2027', name: 'Summer Term (2026 - 2027)', start: '2027-07-05', end: '2027-08-22', status: 'Upcoming' },
+        { id: 'FALL-2027', name: 'Fall Semester (2027 - 2028)', start: '2027-09-01', end: '2028-01-15', status: 'Upcoming' }
     ],
     schedules: [
         { day: 'Monday', time: '08:00 - 10:00', classId: 'IT-K26A1', course: 'ASP.NET Core & Web Architecture', room: 'Room A1.205', lecturer: 'Dr. Nguyen Van Minh' },
@@ -356,6 +360,12 @@ async function syncPortalState() {
                         credits: cs.credits || fb.credits || 3
                     };
                 });
+            }
+
+            if (Array.isArray(data.semesters) && data.semesters.length > 0) {
+                const existingIds = new Set((cache.semesters || []).map(s => s.id));
+                const apiSemesters = data.semesters.filter(s => s && s.id && !existingIds.has(s.id));
+                cache.semesters = [...(cache.semesters || []), ...apiSemesters];
             }
 
             const rawClasses = (Array.isArray(data.classes) && data.classes.length > 0) ? data.classes : DEFAULT_CLASSES;
